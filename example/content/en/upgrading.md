@@ -1,10 +1,44 @@
 ---
 title: Upgrading
-description: Moving a site to a new minor version of Weft — 0.3 to 0.4, 0.2 to 0.3, and 0.1.x to 0.2 with its config, copied files, the server, Redis keys and the way back.
+description: Moving a site to a new minor version of Weft — 0.4 to 0.5, 0.3 to 0.4, 0.2 to 0.3, and 0.1.x to 0.2 with its config, copied files, the server, Redis keys and the way back.
 order: 8
 ---
 
 # Upgrading
+
+## From 0.4 to 0.5
+
+Follow [Updating the engine](/docs/deployment#the-engine) in Deployment. This page adds what 0.5
+needs at its steps; the 0.5.0 section of the
+[CHANGELOG](https://github.com/golovanov-dev/weft/blob/main/CHANGELOG.md) lists every change.
+
+### Step 2: your site's code and config
+
+Nothing in your site's code or config has to change: 0.5 renames nothing and removes nothing. One
+thing may be worth a look.
+
+- **Calls to services that are strict about headers.** Every `HttpClient` call now sends
+  `X-Request-Id` with the current trace id, so the service you call can tie its records to the page's
+  trace ([HTTP client](/docs/features#http-client)). The engine's own calls (Telegram alerts, the
+  captcha check, IndexNow) send it too. If a service you call rejects a header it does not know, pass
+  `'requestId' => false` in the options of that call, or send your own `X-Request-Id`, which is
+  never replaced. Without such a service there is nothing to do.
+
+### Step 3: the constants
+
+0.5 adds no constants to the template and renames none: skip this step.
+
+### Step 4: the update
+
+```bash
+composer require golovanov/weft:^0.5 -W
+vendor/bin/weft-health --dev
+```
+
+### Back to 0.4
+
+Roll back as in [Updating the engine](/docs/deployment#the-engine); nothing on the server needs
+undoing.
 
 ## From 0.3 to 0.4
 

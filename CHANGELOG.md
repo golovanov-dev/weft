@@ -3,13 +3,13 @@
 All notable changes to Weft are documented in this file. Weft follows semantic versioning;
 pre-1.0 the API may change between minor versions.
 
-## Unreleased
+## 0.5.0 - 2026-12-11
+
+Nothing in 0.5 breaks an existing site and no entry needs an action; the upgrade guide,
+[Upgrading](example/content/en/upgrading.md), lists what to check.
 
 ### Added
 
-- `HttpClient` sends `X-Request-Id` with the current trace id, so the service it calls can tie its
-  records to the page's trace; your own `X-Request-Id` header wins, and the `requestId => false`
-  option leaves it out: [Features](example/content/en/features.md#http-client).
 - `HttpClient::batch()` sends several requests in parallel and returns each result under its key,
   in input order; every request keeps its own options, timeouts and trace events, and one failing
   does not affect the others: [Features](example/content/en/features.md#http-client).
@@ -17,9 +17,16 @@ pre-1.0 the API may change between minor versions.
   `batch()`) carries how long that request took, in `duration_ms`:
   [Features](example/content/en/features.md#http-client).
 
+### Changed
+
+- `HttpClient` sends `X-Request-Id` with the current trace id, so the service it calls can tie its
+  records to the page's trace. The engine's own outgoing calls (Telegram alerts, the captcha check,
+  IndexNow, `weft-seo-audit`) send it too. Your own `X-Request-Id` header wins, and the
+  `requestId => false` option leaves it out: [Features](example/content/en/features.md#http-client).
+
 ### Fixed
 
-- 2 smaller fixes: 2 reliability.
+- 3 smaller fixes: 2 reliability, 1 docs.
 
 ## 0.4.0 - 2026-11-27
 

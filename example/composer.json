@@ -5,7 +5,7 @@
   "license": "MIT",
   "require": {
     "php": ">=8.4",
-    "golovanov/weft": "^0.4",
+    "golovanov/weft": "^0.5",
     "league/commonmark": "^2.4"
   },
   "autoload": {
