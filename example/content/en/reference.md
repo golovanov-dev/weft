@@ -58,6 +58,8 @@ $response->withHeader($n, $v);  $response->send();
 RequestContext::request();  RequestContext::traceId();  RequestContext::elapsed();
 
 $http = new HttpClient();  $http->get($url, $query, $opts);  $http->post($url, $body, $opts);
+$http->get($url, null, ['requestId' => false]);   // every call sends X-Request-Id (the trace id); this one does not
+$http->batch(['a' => ['url' => $url, ...$opts], 'b' => [...]]);   // in parallel; ['a' => result, 'b' => result] in input order
 ```
 
 ### I18n and URLs

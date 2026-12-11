@@ -132,6 +132,24 @@ final class AlertTest extends TestCase
         $this->assertSame(['order_id' => 42, 'amount' => 100], $captured['payload']);
     }
 
+    public function testBaseUrlIsTrimmedBeforeThePathIsAdded(): void
+    {
+        Config::set('app.alertloop.base_url', "  http://127.0.0.1:8080/ \n");
+        $this->fakeTransport(['status' => 202, 'error' => ''], $captured, $request);
+
+        $this->assertTrue(Alert::send('local AlertLoop'));
+        $this->assertSame('http://127.0.0.1:8080/v1/events', $request['url']);
+    }
+
+    public function testApiKeyIsTrimmedBeforeItGoesInTheHeader(): void
+    {
+        Config::set('app.alertloop.api_key', "  test-key \n");
+        $this->fakeTransport(['status' => 202, 'error' => ''], $captured, $request);
+
+        $this->assertTrue(Alert::send('key from an env file'));
+        $this->assertContains('X-API-Key: test-key', $request['headers']);
+    }
+
     public function testEmptyContextOmitsThePayloadField(): void
     {
         $this->fakeTransport(['status' => 200, 'error' => ''], $captured);

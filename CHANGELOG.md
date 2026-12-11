@@ -3,6 +3,24 @@
 All notable changes to Weft are documented in this file. Weft follows semantic versioning;
 pre-1.0 the API may change between minor versions.
 
+## Unreleased
+
+### Added
+
+- `HttpClient` sends `X-Request-Id` with the current trace id, so the service it calls can tie its
+  records to the page's trace; your own `X-Request-Id` header wins, and the `requestId => false`
+  option leaves it out: [Features](example/content/en/features.md#http-client).
+- `HttpClient::batch()` sends several requests in parallel and returns each result under its key,
+  in input order; every request keeps its own options, timeouts and trace events, and one failing
+  does not affect the others: [Features](example/content/en/features.md#http-client).
+- The `http_out_response` trace event of every `HttpClient` call (`get()`, `post()`, `request()`,
+  `batch()`) carries how long that request took, in `duration_ms`:
+  [Features](example/content/en/features.md#http-client).
+
+### Fixed
+
+- 2 smaller fixes: 2 reliability.
+
 ## 0.4.0 - 2026-11-27
 
 To upgrade from 0.3, do what each entry marked **Action.** says. The steps are in the upgrade guide,

@@ -21,9 +21,11 @@ define('LOGS_PATH', $argv[1]);
 Config::set('app.alerts.channels', ['alertloop']);
 Config::set('app.alertloop', ['base_url' => 'https://alerts.example', 'api_key' => 'k']);
 Config::set('app.rate_limit.path', $argv[1] . '/counters');
-(new ReflectionProperty(HttpClient::class, 'transport'))->setValue(null, static function (array $request): array {
-    echo $request['body'], "\n";
-    return ['status' => 202, 'headers' => [], 'body' => '', 'error' => ''];
+(new ReflectionProperty(HttpClient::class, 'transport'))->setValue(null, static function (array $requests): array {
+    foreach ($requests as $request) {
+        echo $request['body'], "\n";
+    }
+    return array_fill(0, count($requests), ['status' => 202, 'headers' => [], 'body' => '', 'error' => '']);
 });
 
 ErrorHandler::run();

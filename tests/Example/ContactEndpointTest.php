@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Golovanov\Weft\Tests\Example;
 
 use Golovanov\Weft\Config\Config;
+use Golovanov\Weft\Http\Abort;
 use Golovanov\Weft\Http\Request;
 use Golovanov\Weft\Http\RequestContext;
 use Golovanov\Weft\Observability\Trace;
@@ -13,9 +14,8 @@ use Golovanov\Weft\Tests\TestCase;
 
 /**
  * The example's api/contact.php, run the way the Kernel runs an endpoint (required with $request
- * in scope, output captured). AlertLoop and Google answer through HttpClient's fake transport, the
- * email goes to Mail's. Not covered: the Location of the redirect (the CLI keeps no headers) and the
- * contact page itself.
+ * in scope; the response it throws, or else its output). AlertLoop and Google answer through
+ * HttpClient's fake transport, the email goes to Mail's. Not covered: the contact page itself.
  */
 final class ContactEndpointTest extends TestCase
 {
@@ -68,7 +68,8 @@ final class ContactEndpointTest extends TestCase
 
     /**
      * @param array<string, mixed> $fields
-     * @return array{int, string, array<string, mixed>|null} status, raw body, decoded body
+     * @return array{int, string, array<string, mixed>|null, array<string, string>} status, raw body,
+     *   decoded body, headers of the thrown response
      */
     private function post(array $fields, bool $json = true, string $ip = '203.0.113.5'): array
     {
@@ -89,11 +90,17 @@ final class ContactEndpointTest extends TestCase
             require $__file;
         };
         ob_start();
-        $run(self::EXAMPLE . '/api/contact.php', $request);
+        try {
+            $run(self::EXAMPLE . '/api/contact.php', $request);
+        } catch (Abort $abort) {
+            ob_end_clean();
+            $this->assertNotNull($abort->response, 'the endpoint answers with a response, not a 404');
+            return [$abort->response->status, $abort->response->body, json_decode($abort->response->body, true), $abort->response->headers];
+        }
         $body = (string) ob_get_clean();
 
         $status = http_response_code();
-        return [is_int($status) ? $status : 200, $body, json_decode($body, true)];
+        return [is_int($status) ? $status : 200, $body, json_decode($body, true), []];
     }
 
     public function testRequestNoChannelConfirmedIsA503AndLogged(): void
@@ -288,9 +295,10 @@ final class ContactEndpointTest extends TestCase
     {
         $this->mailTo('owner@site.test');
 
-        [$status, $body] = $this->post($this->validForm(), json: false);
+        [$status, $body, , $headers] = $this->post($this->validForm(), json: false);
 
         $this->assertSame(303, $status);
         $this->assertSame('', $body);
+        $this->assertStringEndsWith('/contact?status=sent', $headers['Location'] ?? '');
     }
 }

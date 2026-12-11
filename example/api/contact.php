@@ -9,10 +9,12 @@ declare(strict_types=1);
  *   honeypot → CSRF → validation → rate limit → reCAPTCHA v3 → service (alert + email).
  * The form's script asks for JSON (Accept: application/json) and gets it with the status code; a
  * form posted without JavaScript is redirected (303) back to the contact page with ?status=…, and
- * the page shows the message. The Kernel captures the output and records the trace.
+ * the page shows the message. Every answer is thrown as an Abort; the Kernel sends it and records
+ * the trace.
  */
 
 use App\Services\ContactService;
+use Golovanov\Weft\Http\Abort;
 use Golovanov\Weft\Http\Response;
 use Golovanov\Weft\Observability\Alert;
 use Golovanov\Weft\Security\Captcha;
@@ -23,44 +25,40 @@ use Golovanov\Weft\Support\Sanitize;
 /** @var \Golovanov\Weft\Http\Request $request */
 
 if (!$request->isPost()) {
-    Response::json(['success' => false, 'error' => 'Method Not Allowed'], 405)->send();
-    return;
+    throw Abort::response(Response::json(['success' => false, 'error' => 'Method Not Allowed'], 405));
 }
 
 /**
- * Answer the form: JSON for the script, a redirect to the contact page for a plain form post.
+ * The answer to throw: JSON for the script, a redirect to the contact page for a plain form post.
  *
  * @param string $status what the page shows without JavaScript: sent, invalid, expired or error
  * @param list<array{name: string, text: string}> $errors the fields to correct (422)
  */
-$reply = static function (int $code, string $status, string $text, array $errors = []) use ($request): void {
+$reply = static function (int $code, string $status, string $text, array $errors = []) use ($request): Abort {
     if (!$request->wantsJson()) {
         $query = ['status' => $status];
         if ($errors !== []) {
             $query['fields'] = implode(',', array_column($errors, 'name'));
         }
-        Response::redirect(url('/contact') . '?' . http_build_query($query), 303)->send();
-        return;
+        return Abort::redirect(url('/contact') . '?' . http_build_query($query), 303);
     }
     $data = $code < 300 ? ['success' => true, 'message' => $text] : ['success' => false, 'error' => $text];
     if ($errors !== []) {
         $data['errors'] = $errors;
     }
-    Response::json($data, $code)->send();
+    return Abort::response(Response::json($data, $code));
 };
 
 $body = Sanitize::inputArray($request->post);
 
 // 1) Honeypot — pretend success so bots don't learn anything.
 if (RateLimiter::honeypot($body, 'website')) {
-    $reply(200, 'sent', 'Thanks — I will get back to you.');
-    return;
+    throw $reply(200, 'sent', 'Thanks — I will get back to you.');
 }
 
 // 2) CSRF (same-origin form). A field that is not a string is an invalid token.
 if (!Csrf::check($body[Csrf::fieldName()] ?? null)) {
-    $reply(419, 'expired', 'Your session has expired. Please refresh the page and send the form again.');
-    return;
+    throw $reply(419, 'expired', 'Your session has expired. Please refresh the page and send the form again.');
 }
 
 // 3) Validate. Before the rate limit: correcting a field and sending again is not throttled.
@@ -86,14 +84,12 @@ if (mb_strlen($message) < 10) {
 }
 
 if ($errors !== []) {
-    $reply(422, 'invalid', 'Please correct the highlighted fields.', $errors);
-    return;
+    throw $reply(422, 'invalid', 'Please correct the highlighted fields.', $errors);
 }
 
 // 4) Rate limit (default baseline + a per-submit throttle).
 if (!RateLimiter::allow('contact') || !RateLimiter::throttle('contact', 5)) {
-    $reply(429, 'error', 'Too many messages. Please wait a minute and try again.');
-    return;
+    throw $reply(429, 'error', 'Too many messages. Please wait a minute and try again.');
 }
 
 // 5) reCAPTCHA v3 (a no-op pass when captcha is disabled in config).
@@ -124,8 +120,7 @@ if (!$captcha['ok']) {
             category: 'security',
         );
     }
-    $reply(400, 'error', 'Captcha verification failed. Please try again.');
-    return;
+    throw $reply(400, 'error', 'Captcha verification failed. Please try again.');
 }
 
 // 6) Hand off to the service (records + notifies + delivers).
@@ -139,8 +134,7 @@ $delivered = (new ContactService())->submit([
 
 // Success only when the email was accepted; the service logged the failure.
 if (!$delivered) {
-    $reply(503, 'error', 'Your message could not be sent right now. Please try again later.');
-    return;
+    throw $reply(503, 'error', 'Your message could not be sent right now. Please try again later.');
 }
 
-$reply(200, 'sent', 'Thanks — I will get back to you.');
+throw $reply(200, 'sent', 'Thanks — I will get back to you.');

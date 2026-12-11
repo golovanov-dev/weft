@@ -245,12 +245,12 @@ final class Alert
      */
     private static function toAlertLoop(array $event): ?array
     {
-        $url = rtrim((string) Config::get('app.alertloop.base_url', ''), '/') . '/v1/events';
+        $url = rtrim(trim((string) Config::get('app.alertloop.base_url', '')), '/') . '/v1/events';
         $client = new HttpClient(timeout: (int) Config::get('app.alertloop.timeout', 4), connectTimeout: 3);
         // log => false: the payload can carry user input and secrets, and the trace keeps
         // only the alert.failed metadata.
         $response = $client->post($url, (string) json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
-            'headers' => ['X-API-Key: ' . (string) Config::get('app.alertloop.api_key', '')],
+            'headers' => ['X-API-Key: ' . trim((string) Config::get('app.alertloop.api_key', ''))],
             'decodeJson' => false,
             'log' => false,
         ]);

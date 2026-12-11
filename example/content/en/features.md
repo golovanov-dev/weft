@@ -615,7 +615,34 @@ $res = $http->post('https://api.example.com/orders', ['amount' => 100]);
 `ok` is `false` when no response arrived, when the status is 400 or higher, or when the body is not
 valid JSON (with `decodeJson`, the default); `status` and the decoded `body` are returned either way,
 and `error` says what went wrong. Safe defaults: SSL verification on, short timeouts, JSON in/out,
-and every call recorded on the current request's trace timeline.
+and every call recorded on the current request's trace timeline: its `http_out_response` event
+carries how long the request took, in `duration_ms`.
+
+Every call sends `X-Request-Id` with the current trace id, so the service you call can tie its own
+records to this request. It is left out when you pass your own `X-Request-Id` in `headers`, with
+`'requestId' => false`, and on a call with `'log' => false` when no trace is running yet.
+
+To call several services at once, pass them to `batch()`: the requests go out in parallel, so the
+page waits for the slowest one instead of their sum.
+
+```php
+$res = $http->batch([
+    'rates' => ['url' => 'https://api.example.com/rates', 'timeout' => 2],
+    'news'  => ['url' => 'https://api.example.com/news'],
+    'lead'  => ['url' => 'https://crm.example.com/leads', 'method' => 'POST', 'body' => $lead],
+]);
+// ['rates' => [...], 'news' => [...], 'lead' => [...]], each shaped like get()'s result
+```
+
+- Results come back under your keys, in the order you passed them.
+- Each request takes the options you pass to `get()` and `post()`, its own timeouts included, plus
+  `method` and `body`. The query array of `get()` is an argument, not an option, so put the query
+  string straight into `url`.
+- One failing request (no answer, timeout, 4xx/5xx, invalid JSON) gets its own `ok => false` and
+  `error`; the others are not affected.
+- A request without `url` throws `InvalidArgumentException` before anything is sent.
+- The trace gets every request's `http_out_response` once the whole batch is done, so the event's
+  time is the batch's; the request's own time is its `duration_ms`.
 
 ## Vite
 

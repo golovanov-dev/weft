@@ -122,17 +122,21 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Answer every HttpClient request with $respond instead of curl.
+     * Answer every HttpClient request with $respond instead of curl; the requests of a batch are
+     * answered one by one, in order.
      *
      * @param \Closure(array<string, mixed>): array<string, mixed> $respond gets the transport request
      *   (method, url, headers, body, timeout, ...); returns any of status, headers, body (false: no
-     *   response), error, defaulting to an empty 200
+     *   response), error, defaulting to an empty 200, and optionally elapsed (seconds the request took)
      */
     protected static function fakeHttp(\Closure $respond): void
     {
         self::setStatics(HttpClient::class, [
-            'transport' => static fn(array $request): array => $respond($request)
-                + ['status' => 200, 'headers' => [], 'body' => '', 'error' => ''],
+            'transport' => static fn(array $requests): array => array_map(
+                static fn(array $request): array => $respond($request)
+                    + ['status' => 200, 'headers' => [], 'body' => '', 'error' => ''],
+                $requests,
+            ),
         ]);
     }
 
